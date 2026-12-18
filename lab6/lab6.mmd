@@ -1,0 +1,58 @@
+﻿
+sequenceDiagram
+    autonumber
+    actor User as Користувач
+    participant L as Lab6 менеджер
+    participant O2 as Object2
+    participant C as Clipboard Windows
+    participant O3 as Object3
+
+    User->>L: Обирає Виконати завдання
+    L-->>User: Відкриває діалог параметрів n Min Max
+    User->>L: Підтверджує параметри
+
+    L->>L: Шукає вікно Object2
+
+    alt Object2 не запущено
+        L->>L: Запускає Object2 через CreateProcess
+        L->>O2: Очікує створення головного вікна
+    else Object2 вже працює
+        L->>O2: Знаходить існуюче вікно
+    end
+
+    L->>O2: WM_COPYDATA
+    activate O2
+    O2->>O2: Отримує параметри n Min Max
+    O2->>O2: Генерує n випадкових double
+    O2->>C: Записує вектор як текст
+    C-->>O2: Підтвердження запису
+    O2-->>L: WM_LAB6_OBJ2_DONE
+    deactivate O2
+
+    L->>L: Шукає вікно Object3
+
+    alt Object3 не запущено
+        L->>L: Запускає Object3 через CreateProcess
+        L->>O3: Очікує створення головного вікна
+    else Object3 вже працює
+        L->>O3: Знаходить існуюче вікно
+    end
+
+    L->>O3: WM_LAB6_EXEC_OBJ3
+    activate O3
+    O3->>C: Зчитує текстовий вектор
+    C-->>O3: Повертає дані вектора
+    O3->>O3: Перетворює текст у double
+    O3->>O3: Сортує числа за зростанням
+    O3-->>L: WM_LAB6_OBJ3_DONE
+    deactivate O3
+
+    L->>L: Розташовує три вікна та оновлює статус
+    L-->>User: Показує результат
+
+    opt Користувач завершує Lab6
+        User->>L: Вихід
+        L->>O2: WM_CLOSE
+        L->>O3: WM_CLOSE
+        L-->>User: Завершення роботи
+    end

@@ -36,7 +36,7 @@ inline HWND CreateSimpleDialog(
         isRegistered = true;
     }
 
-    DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
+    DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     DWORD exStyle = WS_EX_DLGMODALFRAME;
 
     RECT rc = {0, 0, clientW, clientH};
@@ -57,32 +57,128 @@ inline HWND CreateSimpleDialog(
     );
 }
 
-inline void PositionDialogAtBase(HWND hOldDlg, HWND hNewDlg) {
-    if (hOldDlg && IsWindow(hOldDlg)) {
-        RECT rc;
-        GetWindowRect(hOldDlg, &rc);
-        SetWindowPos(hNewDlg, NULL, rc.left, rc.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
-        DestroyWindow(hOldDlg);
-    } else {
-        RECT rc;
-        GetWindowRect(hNewDlg, &rc);
-        int screenW = GetSystemMetrics(SM_CXSCREEN);
-        int screenH = GetSystemMetrics(SM_CYSCREEN);
-        int dlgW = rc.right - rc.left;
-        int dlgH = rc.bottom - rc.top;
-        SetWindowPos(hNewDlg, NULL, (screenW - dlgW) / 2, (screenH - dlgH) / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+struct ModalState {
+    bool ended = false;
+    int result = 0;
+};
+
+inline void EndModalDialog(HWND hDlg, int result) {
+    auto* state = reinterpret_cast<ModalState*>(GetPropW(hDlg, L"Lab1ModalState"));
+    if (state) {
+        state->result = result;
+        state->ended = true;
     }
+    PostMessageW(hDlg, WM_NULL, 0, 0);
+}
+
+inline void CenterDialog(HWND hDlg, HWND hwndParent) {
+    RECT rcDlg;
+    GetWindowRect(hDlg, &rcDlg);
+    int dlgW = rcDlg.right - rcDlg.left;
+    int dlgH = rcDlg.bottom - rcDlg.top;
+
+    int x = (GetSystemMetrics(SM_CXSCREEN) - dlgW) / 2;
+    int y = (GetSystemMetrics(SM_CYSCREEN) - dlgH) / 2;
+
+    if (hwndParent && IsWindow(hwndParent) && !IsIconic(hwndParent)) {
+        RECT rcParent;
+        GetWindowRect(hwndParent, &rcParent);
+        x = rcParent.left + ((rcParent.right - rcParent.left) - dlgW) / 2;
+        y = rcParent.top + ((rcParent.bottom - rcParent.top) - dlgH) / 2;
+    }
+
+    SetWindowPos(hDlg, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+}
+
+inline int RunModalDialog(
+    HINSTANCE hInstance,
+    HWND hwndParent,
+    WNDPROC wndProc,
+    const wchar_t* title,
+    int clientW = 300,
+    int clientH = 110,
+    RECT* pPosRect = nullptr,
+    bool* pHasPos = nullptr,
+    void* userData = nullptr
+) {
+    BOOL wasParentEnabled = (hwndParent && IsWindowEnabled(hwndParent));
+    if (wasParentEnabled) {
+        EnableWindow(hwndParent, FALSE);
+    }
+
+    HWND hDlg = CreateSimpleDialog(hInstance, hwndParent, wndProc, title, clientW, clientH);
+    if (!hDlg) {
+        if (wasParentEnabled && IsWindow(hwndParent)) {
+            EnableWindow(hwndParent, TRUE);
+        }
+        return 0;
+    }
+
+    ModalState state;
+    SetPropW(hDlg, L"Lab1ModalState", reinterpret_cast<HANDLE>(&state));
+    if (userData) {
+        SetPropW(hDlg, L"Lab1UserData", reinterpret_cast<HANDLE>(userData));
+    }
+
+    if (pPosRect && pHasPos && *pHasPos) {
+        SetWindowPos(hDlg, NULL, pPosRect->left, pPosRect->top, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    } else {
+        CenterDialog(hDlg, hwndParent);
+    }
+
+    ShowWindow(hDlg, SW_SHOW);
+    UpdateWindow(hDlg);
+
+    MSG msg;
+    while (!state.ended && IsWindow(hDlg)) {
+        BOOL ret = GetMessageW(&msg, NULL, 0, 0);
+        if (ret == 0) {
+            PostQuitMessage(static_cast<int>(msg.wParam));
+            break;
+        }
+        if (ret == -1) {
+            break;
+        }
+        if (!IsDialogMessageW(hDlg, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+
+    if (IsWindow(hDlg)) {
+        if (pPosRect && pHasPos) {
+            GetWindowRect(hDlg, pPosRect);
+            *pHasPos = true;
+        }
+        RemovePropW(hDlg, L"Lab1ModalState");
+        RemovePropW(hDlg, L"Lab1UserData");
+    }
+
+    if (wasParentEnabled && IsWindow(hwndParent)) {
+        EnableWindow(hwndParent, TRUE);
+    }
+
+    if (IsWindow(hDlg)) {
+        DestroyWindow(hDlg);
+    }
+
+    if (wasParentEnabled && IsWindow(hwndParent)) {
+        SetActiveWindow(hwndParent);
+    }
+
+    return state.result;
 }
 
 inline void SetControlFont(HWND hCtrl) {
     SendMessageW(hCtrl, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
 }
 
-inline HWND AddButton(HWND hParent, int id, const wchar_t* text, int x, int y, int w = 80, int h = 30) {
+inline HWND AddButton(HWND hParent, int id, const wchar_t* text, int x, int y, int w = 80, int h = 30, bool isDefault = false) {
     HINSTANCE hInst = (HINSTANCE)GetWindowLongPtrW(hParent, GWLP_HINSTANCE);
+    DWORD style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | (isDefault ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON);
     HWND hBtn = CreateWindowW(
         L"BUTTON", text,
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        style,
         x, y, w, h,
         hParent, (HMENU)(INT_PTR)id, hInst, NULL
     );

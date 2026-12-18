@@ -1,0 +1,231 @@
+classDiagram
+    direction TD
+
+    class shape {
+        <<abstract>>
+        #long mx1
+        #long my1
+        #long mx2
+        #long my2
+        #createOutlinePen(bool selected) HPEN
+        +shape()
+        +virtual ~shape()
+        +set(long x1, long y1, long x2, long y2) void
+        +getX1() long
+        +getY1() long
+        +getX2() long
+        +getY2() long
+        +getName()* const wchar_t*
+        +getTypeId()* const char*
+        +show(HDC hdc, bool selected)* void
+        +save(ostream os) void
+        +load(istream is) bool
+    }
+
+    class PointShape {
+        +getName() const wchar_t*
+        +getTypeId() const char*
+        +show(HDC hdc, bool selected) void
+    }
+
+    class LineShape {
+        +getName() const wchar_t*
+        +getTypeId() const char*
+        +show(HDC hdc, bool selected) void
+    }
+
+    class RectShape {
+        +getName() const wchar_t*
+        +getTypeId() const char*
+        +setCorners(long x1, long y1, long x2, long y2) void
+        +show(HDC hdc, bool selected) void
+    }
+
+    class EllipseShape {
+        +getName() const wchar_t*
+        +getTypeId() const char*
+        +show(HDC hdc, bool selected) void
+    }
+
+    class LineWithCirclesShape {
+        +getName() const wchar_t*
+        +getTypeId() const char*
+        +show(HDC hdc, bool selected) void
+    }
+
+    class CubeShape {
+        +getName() const wchar_t*
+        +getTypeId() const char*
+        +show(HDC hdc, bool selected) void
+    }
+
+    shape <|-- PointShape : virtual public
+    shape <|-- LineShape : virtual public
+    shape <|-- RectShape : virtual public
+    shape <|-- EllipseShape : virtual public
+
+    LineShape <|-- LineWithCirclesShape : public
+    EllipseShape <|-- LineWithCirclesShape : public
+
+    RectShape <|-- CubeShape : public
+    LineShape <|-- CubeShape : public
+
+    class ShapeFactory {
+        <<Singleton>>
+        -unordered_map~string, Creator~ m_creators
+        -ShapeFactory()
+        +getInstance()$ ShapeFactory&
+        +registerType(string typeId, Creator creator) bool
+        +create(string typeId) unique_ptr~shape~
+    }
+
+    ShapeFactory ..> shape : створює за typeId
+
+    class editor~T~ {
+        <<interface>>
+        +virtual ~editor()
+        +OnLBdown(HWND hwnd)* void
+        +OnLBup(HWND hwnd)* unique_ptr~T~
+        +OnMouseMove(HWND hwnd, LPARAM lp)* void
+        +OnPaint(HDC hdc)* void
+    }
+
+    class shapeEditor {
+        <<abstract>>
+        #POINT ptStart
+        #POINT ptCurrent
+        #bool isPainting
+        #drawRubberLine(HDC hdc, int x1, int y1, int x2, int y2) void
+        #drawRubberRect(HDC hdc, int l, int t, int r, int b) void
+        #drawRubberEllipse(HDC hdc, int l, int t, int r, int b) void
+        #drawRubberLineWithCircles(HDC hdc, int x1, int y1, int x2, int y2) void
+        #drawRubberCube(HDC hdc, int x1, int y1, int x2, int y2) void
+        +virtual ~shapeEditor()
+    }
+
+    class pointEditor
+    class lineEditor
+    class rectEditor
+    class ellipseEditor
+    class lineWithCirclesEditor
+    class cubeEditor
+
+    editor~shape~ <|-- shapeEditor : реалізує
+    shapeEditor <|-- pointEditor
+    shapeEditor <|-- lineEditor
+    shapeEditor <|-- rectEditor
+    shapeEditor <|-- ellipseEditor
+    shapeEditor <|-- lineWithCirclesEditor
+    shapeEditor <|-- cubeEditor
+
+    class IEditorObserver {
+        <<interface>>
+        +virtual ~IEditorObserver()
+        +onShapesChanged()* void
+    }
+
+    class MyEditor {
+        <<Singleton Classic>>
+        -static MyEditor* instance
+        -int N = 120
+        -shape* pcshape[120]
+        -int shapeCount
+        -int selectedIndex
+        -unique_ptr~shapeEditor~ shEditor
+        -vector~IEditorObserver*~ observers
+        -MyEditor()
+        -~MyEditor()
+        -notifyObservers() void
+        +getInstance()$ MyEditor&
+        +destroyInstance()$ void
+        +addObserver(IEditorObserver* observer) void
+        +removeObserver(IEditorObserver* observer) void
+        +setEditor(unique_ptr~shapeEditor~ newEditor) void
+        +OnLBdown(HWND hwnd) void
+        +OnLBup(HWND hwnd) void
+        +OnMouseMove(HWND hwnd, LPARAM lParam) void
+        +OnPaint(HDC hdc) void
+        +clear() void
+        +getShapeCount() int
+        +getShape(int index) const shape*
+        +setSelectedIndex(int index) void
+        +getSelectedIndex() int
+        +removeAt(int index) bool
+        +saveToFile(wstring filePath) bool
+        +loadFromFile(wstring filePath) bool
+    }
+
+    class TableRow {
+        +wstring name
+        +long x1
+        +long y1
+        +long x2
+        +long y2
+    }
+
+    class ITableListener {
+        <<interface>>
+        +virtual ~ITableListener()
+        +onTableRowSelected(int index)* void
+        +onTableRowDeleted(int index)* void
+        +onTableClosed()* void
+    }
+
+    class MyTable {
+        -HWND m_hwnd
+        -HWND m_hwndList
+        -HWND m_hwndBtnDelete
+        -HWND m_hwndBtnClose
+        -ITableListener* m_listener
+        -bool m_isUpdating
+        -int m_selectedIndex
+        -DlgProc(HWND, UINT, WPARAM, LPARAM)$ INT_PTR
+        +setListener(ITableListener* listener) void
+        +open(HWND hwndParent) bool
+        +close() void
+        +isOpen() bool
+        +getHwnd() HWND
+        +setRows(vector~TableRow~ rows, int selectedIndex) void
+    }
+
+    class Toolbar {
+        -HWND hwndToolbar
+        +create(HWND hwndParent) HWND
+        +checkButton(int cmdId) void
+        +onResize() void
+        +drawButtonGlyph(HDC hdc, int cmdId, const RECT& rc) void
+        +getHwnd() HWND
+    }
+
+    class MainWindow {
+        -HWND m_hwnd
+        -HMENU m_hMenu
+        -Toolbar m_toolbar
+        -MyTable m_table
+        -int m_currentType
+        +onShapesChanged() void
+        +onTableRowSelected(int index) void
+        +onTableRowDeleted(int index) void
+        +onTableClosed() void
+        +OnCreate(HWND hwnd) LRESULT
+        +OnCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) LRESULT
+        +OnNotify(HWND hwnd, WPARAM wParam, LPARAM lParam) LRESULT
+        +OnLButtonDown(HWND hwnd) LRESULT
+        +OnMouseMove(HWND hwnd, LPARAM lParam) LRESULT
+        +OnLButtonUp(HWND hwnd) LRESULT
+        +OnPaint(HWND hwnd) LRESULT
+        +OnSize(HWND hwnd, WPARAM wParam, LPARAM lParam) LRESULT
+        +OnDestroy(HWND hwnd) LRESULT
+    }
+
+    ITableListener <|.. MainWindow : реалізує
+    IEditorObserver <|.. MainWindow : реалізує
+    MainWindow "1" *-- "1" Toolbar : композиція
+    MainWindow "1" *-- "1" MyTable : композиція
+    MainWindow ..> MyEditor : використовує Singleton
+    MyTable "1" o-- "0..1" ITableListener : Listener / Callback
+    MyTable ..> TableRow : відображає рядки
+    MyEditor "1" o-- "*" shape : агрегує вказівники
+    MyEditor "1" o-- "0..1" shapeEditor : поточний редактор
+    MyEditor "1" o-- "*" IEditorObserver : Observer
+    MyEditor ..> ShapeFactory : завантажує фігури

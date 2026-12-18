@@ -11,8 +11,12 @@ endif()
 
 add_executable(lab1 WIN32
         lab1/MyProg.cpp
+        lab1/module1.cpp
         lab1/module1.h
+        lab1/module2.cpp
         lab1/module2.h
+        lab1/module2_win1.cpp
+        lab1/module2_win2.cpp
         lab1/utils.h
    )
 
@@ -81,3 +85,50 @@ add_executable(lab4 WIN32
         lab4/editor/cubeEditor.h
 )
 target_link_libraries(lab4 PRIVATE comctl32)
+
+add_executable(lab5 WIN32
+        lab5/main.cpp
+        lab5/main.h
+        lab5/resource.h
+        lab5/toolbar.h
+        lab5/myEditor.cpp
+        lab5/myEditor.h
+        lab5/my_table.cpp
+        lab5/my_table.h
+        lab5/editor/editor.h
+        lab5/editor/shapeEditor.h
+        lab5/editor/shape/shape.h
+        lab5/editor/shape/shapeFactory.h
+        lab5/editor/shape/pointShape.h
+        lab5/editor/shape/lineShape.h
+        lab5/editor/shape/rectShape.h
+        lab5/editor/shape/ellipseShape.h
+        lab5/editor/shape/lineWithCirclesShape.h
+        lab5/editor/shape/cubeShape.h
+        lab5/editor/pointEditor.h
+        lab5/editor/lineEditor.h
+        lab5/editor/rectEditor.h
+        lab5/editor/ellipseEditor.h
+        lab5/editor/lineWithCirclesEditor.h
+        lab5/editor/cubeEditor.h
+)
+target_link_libraries(lab5 PRIVATE comctl32 comdlg32)
+
+add_executable(Lab6 WIN32
+        lab6/common/ipc.h
+        lab6/lab6/main.cpp
+        lab6/lab6/param_dialog.cpp
+        lab6/lab6/param_dialog.h
+)
+
+add_executable(Object2 WIN32
+        lab6/common/ipc.h
+        lab6/common/grid_view.h
+        lab6/object2/main.cpp
+)
+
+add_executable(Object3 WIN32
+        lab6/common/ipc.h
+        lab6/common/grid_view.h
+        lab6/object3/main.cpp
+)
