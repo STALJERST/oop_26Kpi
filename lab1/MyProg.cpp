@@ -1,9 +1,12 @@
 #include <windows.h>
+#include <string>
 #include "module1.h"
 #include "module2.h"
 
 #define IDM_WORK1 101
 #define IDM_WORK2 102
+
+static std::wstring g_enteredText;
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
@@ -20,25 +23,33 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_COMMAND: {
             HINSTANCE hInst = (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE);
             if (LOWORD(wParam) == IDM_WORK1) {
-                StartModule1(hInst, hwnd);
-            }
-            else if (LOWORD(wParam) == IDM_WORK2) {
-                StartModule2_Window1(hInst, hwnd, NULL);
+                std::wstring text;
+                if (StartModule1(hInst, hwnd, text)) {
+                    g_enteredText = text;
+                    InvalidateRect(hwnd, nullptr, TRUE);
+                }
+            } else if (LOWORD(wParam) == IDM_WORK2) {
+                StartModule2(hInst, hwnd);
             }
             return 0;
         }
 
-        case MSG_MOD2_NEXT: {
-            HWND hOldDlg = (HWND)wParam;
-            HINSTANCE hInst = (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE);
-            StartModule2_Window2(hInst, hwnd, hOldDlg);
-            return 0;
-        }
-
-        case MSG_MOD2_BACK: {
-            HWND hOldDlg = (HWND)wParam;
-            HINSTANCE hInst = (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE);
-            StartModule2_Window1(hInst, hwnd, hOldDlg);
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hwnd, &ps);
+            if (!g_enteredText.empty()) {
+                HFONT hOldFont = (HFONT)SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
+                SetBkMode(hdc, TRANSPARENT);
+                RECT rc;
+                GetClientRect(hwnd, &rc);
+                rc.left += 20;
+                rc.top += 20;
+                rc.right -= 20;
+                rc.bottom -= 20;
+                DrawTextW(hdc, g_enteredText.c_str(), -1, &rc, DT_LEFT | DT_TOP | DT_WORDBREAK);
+                SelectObject(hdc, hOldFont);
+            }
+            EndPaint(hwnd, &ps);
             return 0;
         }
 
@@ -57,6 +68,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = hInstance;
     wc.lpszClassName = CLASS_NAME;
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
 
     RegisterClassW(&wc);
@@ -71,11 +83,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     ShowWindow(hwnd, nCmdShow);
 
     MSG msg = {};
-    while (GetMessageW(&msg, NULL, 0, 0)) {
-        if (!IsDialogMessage(GetActiveWindow(), &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
     }
 
     return 0;
